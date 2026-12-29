@@ -6,6 +6,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use("/api/auth", require("./auth"));
+app.use("/api/availability", require("./availability"));
+app.use("/api/reservations", require("./reservations"));
 
 app.get("/", (req, res) => res.send("Table booking API is running"));
 

@@ -1,0 +1,46 @@
+const express = require("express");
+const { PrismaClient } = require("@prisma/client");
+const requireAuth = require("./requireAuth");
+
+const prisma = new PrismaClient();
+const router = express.Router();
+
+router.post("/", requireAuth, async (req, res) => {
+  const { startTime, partySize } = req.body || {};
+  const start = new Date(startTime);
+  const size = Number(partySize);
+
+  if (!startTime || isNaN(start) || start < new Date() || !Number.isInteger(size) || size < 1) {
+    return res.status(400).json({ error: "A future startTime and a valid partySize are required" });
+  }
+
+  const end = new Date(start.getTime() + 90 * 60 * 1000);
+
+  // tables big enough, smallest first
+  const tables = await prisma.restaurantTable.findMany({
+    where: { isActive: true, capacity: { gte: size } },
+    orderBy: { capacity: "asc" },
+  });
+
+  for (const table of tables) {
+    try {
+      const reservation = await prisma.reservation.create({
+        data: {
+          userId: req.user.id,
+          tableId: table.id,
+          partySize: size,
+          startTime: start,
+          endTime: end,
+        },
+      });
+      return res.status(201).json(reservation);
+    } catch (error) {
+      // table already taken: try the next one
+      if (!error.message.includes("no_double_booking")) throw error;
+    }
+  }
+
+  res.status(409).json({ error: "No table is free at that time" });
+});
+
+module.exports = router;
