@@ -43,4 +43,32 @@ router.post("/", requireAuth, async (req, res) => {
   res.status(409).json({ error: "No table is free at that time" });
 });
 
+// my bookings
+router.get("/mine", requireAuth, async (req, res) => {
+  const reservations = await prisma.reservation.findMany({
+    where: { userId: req.user.id },
+    include: { table: true },
+    orderBy: { startTime: "asc" },
+  });
+  res.json(reservations);
+});
+
+// cancel my booking
+router.patch("/:id/cancel", requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: "Invalid booking id" });
+  }
+
+  const result = await prisma.reservation.updateMany({
+    where: { id, userId: req.user.id, status: "BOOKED" },
+    data: { status: "CANCELLED" },
+  });
+
+  if (result.count === 0) {
+    return res.status(404).json({ error: "No active booking found" });
+  }
+  res.json({ message: "Booking cancelled" });
+});
+
 module.exports = router;
